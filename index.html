@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Medio tiempo</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icono-180.png"><link rel="icon" href="icono-180.png">
+<meta name="apple-mobile-web-app-title" content="Medio tiempo"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#17171a;color:#f3f2ef;font:17px/1.5 -apple-system,system-ui,sans-serif}
+form{width:min(100%,360px);padding:24px;display:grid;gap:14px}h1{margin:0;font-size:32px;line-height:1.1}label{display:grid;gap:6px}
+input[type=text]{font:inherit;font-size:20px;min-height:52px;padding:0 14px;border-radius:8px;border:1px solid #77777f;background:#fff;color:#17171a;width:100%}
+button{font:inherit;font-weight:600;min-height:52px;border:0;border-radius:8px;background:#e3ab63;color:#20130a}button:disabled{opacity:.5}
+.r{display:flex;align-items:center;gap:10px;min-height:44px}.r input{width:22px;height:22px}p{margin:0;min-height:1.5em}:focus-visible{outline:3px solid #e3ab63;outline-offset:2px}
+</style></head><body>
+<form id="f"><h1>Medio tiempo</h1>
+<label>Clave<input type="text" id="c" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+<label class="r"><input type="checkbox" id="r" checked> Recordar en este teléfono</label>
+<button id="b">Entrar</button><p id="m" role="status"></p></form>
+<script>
+(() => {
+  const $ = i => document.getElementById(i), K = 'medio-tiempo-llave', say = t => { $('m').textContent = t; };
+  const mem = { get() { try { return localStorage.getItem(K); } catch { return null; } }, set(v) { try { v ? localStorage.setItem(K, v) : localStorage.removeItem(K); } catch {} } };
+  const get = async () => { const r = await fetch('app.bin'); if (!r.ok) throw Error('red'); return new Uint8Array(await r.arrayBuffer()); };
+  const open = async (raw, d) => { const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(16, 28) }, k, d.slice(28))); };
+  const show = h => { document.open(); document.write(h); document.close(); };
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const old = mem.get();
+  if (old) { const [sal, key] = old.split('.'); $('f').hidden = true; get().then(async d => { if (btoa(String.fromCharCode(...d.slice(0, 16))) !== sal) throw Error('cambio'); show(await open(Uint8Array.from(atob(key), c => c.charCodeAt(0)), d)); }).catch(e => { $('f').hidden = false; if (e.message === 'red' || e instanceof TypeError) say('No se pudo cargar. Revisa la conexión.'); else { mem.set(null); say('La app se actualizó. Escribe la clave otra vez.'); } }); }
+  $('f').onsubmit = async e => {
+    e.preventDefault(); const t = $('c').value.toLowerCase().replace(/[^a-z0-9]/g, ''); if (!t) { $('c').focus(); return; } $('b').disabled = true; say('Abriendo…');
+    try {
+      const d = await get(), p = await crypto.subtle.importKey('raw', new TextEncoder().encode(t), 'PBKDF2', false, ['deriveBits']);
+      const raw = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: d.slice(0, 16), iterations: 600000 }, p, 256));
+      let h; try { h = await open(raw, d); } catch { say('Esa clave no es. Revísala y prueba otra vez.'); $('b').disabled = false; return; }
+      mem.set($('r').checked ? btoa(String.fromCharCode(...d.slice(0, 16))) + '.' + btoa(String.fromCharCode(...raw)) : null); show(h);
+    } catch (x) { say(x.message === 'red' || x instanceof TypeError ? 'No se pudo cargar. Revisa la conexión.' : 'Este navegador no pudo abrirla.'); $('b').disabled = false; }
+  };
+})();
+</script></body></html>
