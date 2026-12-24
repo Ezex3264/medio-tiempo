@@ -18,7 +18,7 @@ button{font:inherit;font-weight:600;min-height:52px;border:0;border-radius:8px;b
 (() => {
   const $ = i => document.getElementById(i), K = 'medio-tiempo-llave', say = t => { $('m').textContent = t; };
   const mem = { get() { try { return localStorage.getItem(K); } catch { return null; } }, set(v) { try { v ? localStorage.setItem(K, v) : localStorage.removeItem(K); } catch {} } };
-  const get = async () => { const r = await fetch('app.bin'); if (!r.ok) throw Error('red'); return new Uint8Array(await r.arrayBuffer()); };
+  const get = async () => { const r = await fetch('app.bin', { cache: 'no-cache' }); if (!r.ok) throw Error('red'); return new Uint8Array(await r.arrayBuffer()); };
   const open = async (raw, d) => { const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(16, 28) }, k, d.slice(28))); };
   const show = h => { document.open(); document.write(h); document.close(); };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
